@@ -1,0 +1,47 @@
+diff --git a/Sources/BuildScripts/XCFrameworkBuild/base.swift b/Sources/BuildScripts/XCFrameworkBuild/base.swift
+index 1f48bb0..baaac16 100644
+--- a/Sources/BuildScripts/XCFrameworkBuild/base.swift
++++ b/Sources/BuildScripts/XCFrameworkBuild/base.swift
+@@ -1275,6 +1275,12 @@ enum Utility {
+         if !environment.keys.contains("PATH") {
+             environment["PATH"] = BaseBuild.defaultPath
+         }
++        // aether-ffmpeg: propagate DEVELOPER_DIR so xcrun resolves the full
++        // Xcode (with iOS/tvOS/visionOS SDKs) instead of xcode-select's
++        // CommandLineTools default — the sanitized environment dropped it.
++        if let developerDir = ProcessInfo.processInfo.environment["DEVELOPER_DIR"] {
++            environment["DEVELOPER_DIR"] = developerDir
++        }
+         task.environment = environment
+ 
+         var outputFileHandle: FileHandle?
+diff --git a/Sources/BuildScripts/XCFrameworkBuild/main.swift b/Sources/BuildScripts/XCFrameworkBuild/main.swift
+index 64ce009..f3a6b4b 100644
+--- a/Sources/BuildScripts/XCFrameworkBuild/main.swift
++++ b/Sources/BuildScripts/XCFrameworkBuild/main.swift
+@@ -33,10 +33,11 @@ do {
+     try BuildDav1d().buildALL()
+     try BuildFFMPEG().buildALL()
+ 
+-    // mpv
+-    try BuildUchardet().buildALL()
+-    try BuildLuaJIT().buildALL()
+-    try BuildMPV().buildALL()
++    // mpv — skipped in aether-ffmpeg: only the FFmpeg xcframeworks are
++    // rebuilt (with the eac3 encoder); Libmpv stays on its existing binaries.
++    // try BuildUchardet().buildALL()
++    // try BuildLuaJIT().buildALL()
++    // try BuildMPV().buildALL()
+ } catch {
+     print(error.localizedDescription)
+     exit(1)
+@@ -679,6 +680,9 @@ private class BuildFFMPEG: BaseBuild {
+         "--enable-encoder=aac", "--enable-encoder=alac", "--enable-encoder=flac", "--enable-encoder=pcm*",
+         "--enable-encoder=movtext", "--enable-encoder=mpeg4", "--enable-encoder=h264_videotoolbox",
+         "--enable-encoder=hevc_videotoolbox", "--enable-encoder=prores", "--enable-encoder=prores_videotoolbox",
++        // aether-ffmpeg: PrismCore's AudioBridge re-encodes non-streamable
++        // audio (TrueHD/DTS/...) to EAC3 for the HLS-fMP4 native path.
++        "--enable-encoder=eac3",
+         // ./configure --list-protocols
+         "--enable-protocols",
+         // ./configure --list-demuxers
